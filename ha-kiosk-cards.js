@@ -549,6 +549,8 @@ class WeatherCard extends HTMLElement {
     super();
     this.attachShadow({ mode: "open" });
     this._config = {};
+    this._forecastText = "";
+    this._rainText = "";
   }
 
   setConfig(config) {
@@ -635,10 +637,20 @@ class WeatherCard extends HTMLElement {
       const today = attrs.forecast[0];
       const low = Math.round(today.templow || today.temperature || 0);
       const high = Math.round(today.temperature || 0);
-      this.shadowRoot.querySelector(".forecast").textContent = `${low}° / ${high}°`;
+      this._forecastText = `${low}° / ${high}°`;
     } else if (!this._forecastLoaded) {
       this._loadForecast();
     }
+    this._renderForecast();
+  }
+
+  // HA hängt Karten beim Seitenaufbau teils aus und wieder ein. Dabei entsteht
+  // das DOM neu, deshalb werden die Texte gemerkt und hier wieder eingesetzt.
+  _renderForecast() {
+    const forecastEl = this.shadowRoot?.querySelector(".forecast");
+    if (!forecastEl) return;
+    forecastEl.textContent = this._forecastText;
+    this.shadowRoot.querySelector(".rain-alert").textContent = this._rainText;
   }
 
   async _loadForecast() {
@@ -655,8 +667,8 @@ class WeatherCard extends HTMLElement {
             const today = result.forecast[0];
             const low = Math.round(today.templow ?? today.temperature ?? 0);
             const high = Math.round(today.temperature ?? 0);
-            const el = this.shadowRoot?.querySelector(".forecast");
-            if (el) el.textContent = `${low}° / ${high}°`;
+            this._forecastText = `${low}° / ${high}°`;
+            this._renderForecast();
           }
         },
         msg,
@@ -683,8 +695,7 @@ class WeatherCard extends HTMLElement {
           });
 
           // Min/Max aus verbleibenden Stunden
-          const forecastEl = this.shadowRoot?.querySelector(".forecast");
-          if (forecastEl && remaining.length > 0) {
+          if (remaining.length > 0) {
             let min = Infinity, max = -Infinity;
             for (const h of remaining) {
               const temp = h.temperature ?? h.temp;
@@ -694,14 +705,11 @@ class WeatherCard extends HTMLElement {
               }
             }
             if (min !== Infinity && max !== -Infinity) {
-              forecastEl.textContent = `${Math.round(min)}° / ${Math.round(max)}°`;
+              this._forecastText = `${Math.round(min)}° / ${Math.round(max)}°`;
             }
           }
 
           // Regen-Warnung
-          const rainEl = this.shadowRoot?.querySelector(".rain-alert");
-          if (!rainEl) return;
-
           const currentState = this._hass.states[this._config.entity]?.state;
           const isRainingNow = RAIN_CONDITIONS.includes(currentState);
 
@@ -710,9 +718,9 @@ class WeatherCard extends HTMLElement {
             const dryHour = remaining.find((h) => !RAIN_CONDITIONS.includes(h.condition));
             if (dryHour) {
               const t = new Date(dryHour.datetime);
-              rainEl.textContent = `Trocken ab ${t.getHours()} Uhr`;
+              this._rainText = `Trocken ab ${t.getHours()} Uhr`;
             } else {
-              rainEl.textContent = "Regen bis Tagesende";
+              this._rainText = "Regen bis Tagesende";
             }
           } else {
             // Wann fängt es an zu regnen?
@@ -720,11 +728,12 @@ class WeatherCard extends HTMLElement {
             if (rainHour) {
               const t = new Date(rainHour.datetime);
               const cond = WEATHER_TRANSLATIONS[rainHour.condition] || rainHour.condition;
-              rainEl.textContent = `${cond} ab ${t.getHours()} Uhr`;
+              this._rainText = `${cond} ab ${t.getHours()} Uhr`;
             } else {
-              rainEl.textContent = "";
+              this._rainText = "";
             }
           }
+          this._renderForecast();
         },
         {
           type: "weather/subscribe_forecast",

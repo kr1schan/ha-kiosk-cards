@@ -568,6 +568,14 @@ class WeatherCard extends HTMLElement {
       <style>
         ${CARD_STYLES}
 
+        .row {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .icon img {
+          margin: 0 auto;
+        }
+
         .temp {
           font-size: clamp(48px, 20cqi, 96px);
           font-weight: 100;
@@ -582,14 +590,16 @@ class WeatherCard extends HTMLElement {
       </style>
 
       <ha-card>
-        <div class="row">
-          <div class="icon"></div>
-          <div class="stack">
-            <div class="temp">--°</div>
-            <div class="secondary condition" data-fit></div>
-            <div class="caption forecast"></div>
-            <div class="secondary rain-alert"></div>
+        <div class="stack">
+          <div class="row">
+            <div class="icon"></div>
+            <div class="stack">
+              <div class="temp">--°</div>
+              <div class="secondary condition" data-fit></div>
+              <div class="caption forecast"></div>
+            </div>
           </div>
+          <div class="secondary rain-alert"></div>
         </div>
       </ha-card>
     `;

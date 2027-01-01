@@ -263,9 +263,10 @@ class SchoolDayCard extends HTMLElement {
           letter-spacing: 2px;
           text-transform: uppercase;
           color: var(--disabled-text-color, #555);
-          white-space: nowrap;
+          text-align: center;
           overflow: hidden;
           text-overflow: ellipsis;
+          max-width: 100%;
         }
 
         .status {
@@ -277,6 +278,7 @@ class SchoolDayCard extends HTMLElement {
           white-space: nowrap;
           overflow: hidden;
           text-overflow: ellipsis;
+          max-width: 100%;
         }
       </style>
 
@@ -291,10 +293,33 @@ class SchoolDayCard extends HTMLElement {
 
     this._update();
     this._timer = setInterval(() => this._update(), 60000);
+
+    // Nur auf Breitenänderungen reagieren, die Höhe hängt von der Schrift ab
+    let lastWidth = -1;
+    this._resizeObserver = new ResizeObserver(([entry]) => {
+      const width = entry.contentRect.width;
+      if (width === lastWidth) return;
+      lastWidth = width;
+      this._fitText();
+    });
+    this._resizeObserver.observe(this.shadowRoot.querySelector(".text"));
   }
 
   disconnectedCallback() {
     if (this._timer) clearInterval(this._timer);
+    if (this._resizeObserver) this._resizeObserver.disconnect();
+  }
+
+  // Verkleinert die Schrift, bis lange Texte (z.B. "Weihnachtsferien") passen
+  _fitText() {
+    for (const el of this.shadowRoot.querySelectorAll(".countdown, .status")) {
+      el.style.fontSize = "";
+      let size = parseFloat(getComputedStyle(el).fontSize);
+      while (el.clientWidth > 0 && el.scrollWidth > el.clientWidth && size > 11) {
+        size -= 0.5;
+        el.style.fontSize = `${size}px`;
+      }
+    }
   }
 
   _update() {
@@ -305,6 +330,7 @@ class SchoolDayCard extends HTMLElement {
     this.shadowRoot.querySelector(".countdown").textContent = info.countdown;
     this.shadowRoot.querySelector(".status").textContent = info.status;
     this.shadowRoot.querySelector(".icon").innerHTML = this._getSvg(info.type);
+    this._fitText();
   }
 
   _getSvg(type) {
@@ -1081,7 +1107,10 @@ class TramCard extends HTMLElement {
     if (!this.shadowRoot?.querySelector("#deps") || !this._hass || !this._config.entity) return;
 
     const entity = this._hass.states[this._config.entity];
-    if (!entity || !entity.attributes.next_departures) return;
+    if (!entity || !entity.attributes.next_departures) {
+      this.shadowRoot.querySelector("#deps").innerHTML = `<div class="empty">Keine Daten</div>`;
+      return;
+    }
 
     const now = Date.now();
     const maxMins = this._config.maxMinutes || 30;

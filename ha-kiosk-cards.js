@@ -586,6 +586,11 @@ class WeatherCard extends HTMLElement {
           white-space: nowrap;
         }
 
+        /* Zählt nicht zur Breite, sonst rückt die Zahl optisch nach links */
+        .unit {
+          position: absolute;
+        }
+
         .forecast {
           white-space: nowrap;
         }
@@ -596,7 +601,7 @@ class WeatherCard extends HTMLElement {
           <div class="row">
             <div class="icon"></div>
             <div class="stack">
-              <div class="temp">--°</div>
+              <div class="temp"><span class="degrees">--</span><span class="unit">°</span></div>
               <div class="secondary condition" data-fit></div>
               <div class="caption forecast"></div>
             </div>
@@ -625,7 +630,7 @@ class WeatherCard extends HTMLElement {
     const temp = Math.round(attrs.temperature || 0);
     const condition = WEATHER_TRANSLATIONS[state] || state;
 
-    this.shadowRoot.querySelector(".temp").textContent = `${temp}°`;
+    this.shadowRoot.querySelector(".degrees").textContent = temp;
     this.shadowRoot.querySelector(".condition").textContent = condition;
 
     const svgKey = state === "windy-variant" ? "windy" : (state === "snowy-rainy" ? "snowy" : state);
